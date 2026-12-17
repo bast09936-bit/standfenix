@@ -72,7 +72,29 @@ $('fill').addEventListener('transitionend',()=>$('winter').classList.add('auth')
 const show=f=>{$('form').hidden=!f;$('choice').hidden=f;say('')};
 $('bylogin').onclick=()=>show(true);
 $('back').onclick=()=>show(false);
-$('google').onclick=()=>say('Вход через Google пока не подключён. Войди по логину.');
+const GOOGLE_CLIENT_ID='709308422794-8cal0smn1dquv7i1n0t76uns6jqq0dpm.apps.googleusercontent.com';
+let gClient;
+$('google').onclick=()=>{
+  if(!window.google||!google.accounts){say('Google не загрузился. Проверь интернет и открой игру по https.');return}
+  if(!gClient){
+    gClient=google.accounts.oauth2.initTokenClient({
+      client_id:GOOGLE_CLIENT_ID,
+      scope:'openid email profile',
+      callback:async r=>{
+        if(r.error||!r.access_token){say('Вход через Google отменён');return}
+        try{
+          const res=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+r.access_token}});
+          const u=await res.json();
+          try{localStorage.setItem('sf_google',JSON.stringify({id:u.sub,name:u.name,email:u.email}))}catch(e){}
+          $('choice').hidden=true;
+          say('Привет, '+(u.name||u.email)+'!');
+        }catch(e){say('Не удалось получить данные Google')}
+      },
+      error_callback:()=>say('Окно входа Google закрыто')
+    });
+  }
+  gClient.requestAccessToken();
+};
 const hash=t=>String([...t].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7));
 const accounts={};
 $('enter').onclick=()=>{
@@ -88,5 +110,6 @@ $('enter').onclick=()=>{
   say((saved?'С возвращением, ':'Аккаунт создан. Привет, ')+u+'!');
 };
 </script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>
